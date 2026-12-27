@@ -69,6 +69,8 @@ type App struct {
 
 	// PollInterval for HTTP polling loops (tests shorten it).
 	PollInterval time.Duration
+	// VerifyWait bounds how long state changes are polled for verification.
+	VerifyWait time.Duration
 
 	client *gaggimate.Client
 }
@@ -99,7 +101,10 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, stdin io.
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, stdin io.Reader, isTTY bool, poll time.Duration) int {
-	a := &App{Out: stdout, Err: stderr, In: stdin, IsTTY: isTTY, PollInterval: poll}
+	a := &App{Out: stdout, Err: stderr, In: stdin, IsTTY: isTTY, PollInterval: poll, VerifyWait: 5 * time.Second}
+	if poll < time.Second {
+		a.VerifyWait = 25 * poll // tests
+	}
 	a.Host = os.Getenv("GAGGIMATE_HOST")
 	if a.Host == "" {
 		a.Host = defaultHost
@@ -341,3 +346,11 @@ func capDuration(name string, d, max time.Duration) error {
 }
 
 func ts(t time.Time) string { return t.Format("15:04:05") }
+
+// shortPoll is the delay between quick verification polls.
+func (a *App) shortPoll() time.Duration {
+	if a.PollInterval < 400*time.Millisecond {
+		return a.PollInterval
+	}
+	return 400 * time.Millisecond
+}

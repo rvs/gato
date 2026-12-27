@@ -464,8 +464,13 @@ func (a *App) setMode(ctx context.Context, m int) (gaggimate.QuickStatus, error)
 
 func (a *App) verifyMode(ctx context.Context, m int) (gaggimate.QuickStatus, error) {
 	var qs gaggimate.QuickStatus
+	vctx, vcancel := context.WithTimeout(ctx, a.VerifyWait)
+	defer vcancel()
 	for i := 0; ; i++ {
-		if err := sleepCtx(ctx, 400*time.Millisecond); err != nil {
+		if err := sleepCtx(vctx, a.shortPoll()); err != nil {
+			if ctx.Err() != nil {
+				return qs, ctx.Err()
+			}
 			return qs, verifyErr("mode did not change to %s (still %s)", gaggimate.ModeName(m), gaggimate.ModeName(qs.Mode))
 		}
 		var err error
@@ -495,7 +500,7 @@ func cmdStop(ctx context.Context, a *App, args []string) error {
 		if err := w.SendType(ctx2, tp); err != nil {
 			return err
 		}
-		_ = sleepCtx(ctx2, 300*time.Millisecond)
+		_ = sleepCtx(ctx2, a.shortPoll())
 	}
 	var s gaggimate.Status
 	ok := false

@@ -29,6 +29,7 @@ type Device struct {
 	ShotLen    time.Duration // process auto-finishes after this
 	Confirm    bool          // activate without ignoreWarnings triggers evt:brew:confirm
 	NoStart    bool          // ignore activate
+	StuckMode  bool          // ignore change-mode (verification failure)
 	Index      []byte
 	Slogs      map[uint32][]byte
 	Tick       time.Duration
@@ -96,6 +97,13 @@ func (d *Device) Got() []string {
 		out = append(out, m["tp"].(string))
 	}
 	return out
+}
+
+// Start begins a process as if the button had been pressed on the machine.
+func (d *Device) Start() {
+	d.Mu.Lock()
+	defer d.Mu.Unlock()
+	d.active, d.finished, d.startedAt = true, false, time.Now()
 }
 
 // Active reports whether the fake pump is running.
@@ -311,6 +319,9 @@ func (d *Device) handle(m map[string]any) map[string]any {
 	defer d.Mu.Unlock()
 	switch tp {
 	case "req:change-mode":
+		if d.StuckMode {
+			break
+		}
 		mode, _ := m["mode"].(float64)
 		d.Mode = int(mode)
 		switch d.Mode {
