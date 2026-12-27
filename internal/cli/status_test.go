@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -137,4 +138,43 @@ func TestStopSendsDeactivateAndClear(t *testing.T) {
 	if d.Mode != 0 {
 		t.Errorf("mode = %d after --standby", d.Mode)
 	}
+}
+
+func TestWatchHumanChangesAndEvents(t *testing.T) {
+	d := newDev(t)
+	d.Mode, d.TT, d.CT = 1, 93, 92
+	r := cli(t, d, "watch", "--duration", "250ms", "--interval", "20ms")
+	expectCode(t, r, 0)
+	lines := strings.Split(strings.TrimSpace(r.out), "\n")
+	if len(lines) < 3 {
+		t.Fatalf("lines = %d:\n%s", len(lines), r.out)
+	}
+	contains(t, lines[len(lines)-1], "brew", "92.0/93", "bar", "warn:flush")
+
+	// --changes: identical status frames collapse to one line; a shot adds more
+	r = cli(t, d, "watch", "--duration", "250ms", "--interval", "20ms", "--changes")
+	expectCode(t, r, 0)
+	if n := strings.Count(strings.TrimSpace(r.out), "\n") + 1; n != 1 {
+		t.Errorf("--changes on a static machine printed %d lines:\n%s", n, r.out)
+	}
+	d.ShotLen = 150 * time.Millisecond
+	go func() { time.Sleep(50 * time.Millisecond); d.Start() }()
+	r = cli(t, d, "watch", "--duration", "400ms", "--interval", "20ms", "--changes", "--events")
+	expectCode(t, r, 0)
+	contains(t, r.out, "[", "evt:shot-finished-stats", "evt:history-shot-saved")
+	if len(d.Got()) != 0 {
+		t.Errorf("watch wrote to the device: %v", d.Got())
+	}
+}
+
+func TestRunEntryPointUsesEnv(t *testing.T) {
+	d := newDev(t)
+	d.Mode, d.TT = 1, 93
+	t.Setenv("GAGGIMATE_HOST", d.Host())
+	t.Setenv("GAGGIMATE_TIMEOUT", "2s")
+	var out, errOut strings.Builder
+	if code := Run(context.Background(), []string{"status", "--quick"}, &out, &errOut, strings.NewReader(""), false); code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	contains(t, out.String(), "brew", "93")
 }
