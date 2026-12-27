@@ -337,7 +337,8 @@ func (a *App) waitTemp(ctx context.Context, ge, le *float64, maxWait time.Durati
 		if time.Now().After(deadline) {
 			return qs, timeoutErr("temperature condition not reached within %s (last %.1f °C)", maxWait, qs.CurrentTemp)
 		}
-		if err := sleepCtx(ctx, a.PollInterval); err != nil {
+		// never sleep past the deadline; poll once more right at it
+		if err := sleepCtx(ctx, min(a.PollInterval, time.Until(deadline)+time.Millisecond)); err != nil {
 			return qs, err
 		}
 	}
@@ -382,10 +383,7 @@ func cmdWaitTemp(ctx context.Context, a *App, args []string) error {
 	if a.JSON {
 		res := map[string]any{"ok": err == nil, "currentTemp": round(qs.CurrentTemp, 2), "targetTemp": qs.TargetTemp,
 			"mode": qs.Mode, "waitedSeconds": round(time.Since(start).Seconds(), 1)}
-		if err != nil {
-			res["error"] = err.Error()
-		}
-		_ = a.printJSON(res)
+		_ = a.printJSON(addErr(res, err))
 		if err != nil {
 			fmt.Fprintf(a.Err, "gaggictl wait-temp: %v\n", err)
 			return &silentErr{err}

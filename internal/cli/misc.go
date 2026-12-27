@@ -26,6 +26,13 @@ gaggictl scale tare`})
   Sends {"tp":TYPE,"rid":...,...params} and prints the matching res: frame.
   --no-wait sends fire-and-forget (no rid). Only a few read-only types run without --yes.`})
 	register(&command{name: "version", summary: "print version", run: func(ctx context.Context, a *App, args []string) error {
+		pos, err := parse(a.newFlags("version"), args)
+		if err != nil {
+			return err
+		}
+		if len(pos) > 0 {
+			return usageErr("version takes no arguments")
+		}
 		if a.JSON {
 			return a.printJSON(map[string]any{"version": Version})
 		}

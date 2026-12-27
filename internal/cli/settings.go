@@ -154,8 +154,12 @@ func (a *App) reportSettingChanges(before, after gaggimate.Settings, kv map[stri
 		}
 		changes = append(changes, c)
 	}
+	var failErr error
+	if len(failed) > 0 {
+		failErr = verifyErr("settings not applied: %s", strings.Join(failed, ", "))
+	}
 	if a.JSON {
-		_ = a.printJSON(map[string]any{"ok": len(failed) == 0, "dryRun": dry, "changes": changes})
+		_ = a.printJSON(addErr(map[string]any{"ok": true, "dryRun": dry, "changes": changes}, failErr))
 	} else {
 		for _, c := range changes {
 			switch {
@@ -168,8 +172,8 @@ func (a *App) reportSettingChanges(before, after gaggimate.Settings, kv map[stri
 			}
 		}
 	}
-	if len(failed) > 0 {
-		err := verifyErr("settings not applied: %s", strings.Join(failed, ", "))
+	if failErr != nil {
+		err := failErr
 		if a.JSON {
 			fmt.Fprintf(a.Err, "gaggictl: %v\n", err)
 			return &silentErr{err}

@@ -20,21 +20,24 @@ import (
 
 // Device is the fake machine. Lock Mu when touching fields from tests.
 type Device struct {
-	Mu         sync.Mutex
-	Mode       int
-	CT, TT     float64
-	TOF        float64
-	Settings   map[string]any
-	Profiles   []map[string]any
-	ShotLen    time.Duration // process auto-finishes after this
-	Confirm    bool          // activate without ignoreWarnings triggers evt:brew:confirm
-	NoStart    bool          // ignore activate
-	StuckMode  bool          // ignore change-mode (verification failure)
-	Index      []byte
-	Slogs      map[uint32][]byte
-	Tick       time.Duration
-	Received   []map[string]any
-	NextShotID int
+	Mu             sync.Mutex
+	Mode           int
+	CT, TT         float64
+	TOF            float64
+	Settings       map[string]any
+	Profiles       []map[string]any
+	ShotLen        time.Duration // process auto-finishes after this
+	Confirm        bool          // activate without ignoreWarnings triggers evt:brew:confirm
+	NoStart        bool          // ignore activate
+	StuckMode      bool          // ignore change-mode (verification failure)
+	AutotuneFail   bool          // reply evt:autotune-failed instead of a result
+	AutotuneSilent bool          // never reply to autotune
+	ScaleConnectOK bool          // /api/scales/connect emits success (else error)
+	Index          []byte
+	Slogs          map[uint32][]byte
+	Tick           time.Duration
+	Received       []map[string]any
+	NextShotID     int
 
 	active    bool
 	finished  bool
@@ -169,6 +172,33 @@ func (d *Device) serve(w http.ResponseWriter, r *http.Request) {
 		d.Mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(b)
+	case r.URL.Path == "/api/scales/info":
+		writeJSON(w, map[string]any{"connected": false, "name": "", "uuid": ""})
+	case r.URL.Path == "/api/scales/list":
+		writeJSON(w, []any{map[string]any{"name": "Decent Scale", "uuid": "aa:bb"}})
+	case r.URL.Path == "/api/scales/scan" && r.Method == http.MethodPost:
+		writeJSON(w, map[string]any{"ok": true})
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			d.broadcast(map[string]any{"tp": "evt:scale:scan:complete"})
+		}()
+	case r.URL.Path == "/api/scales/connect" && r.Method == http.MethodPost:
+		_ = r.ParseForm()
+		uuid := r.PostForm.Get("uuid")
+		d.Mu.Lock()
+		ok := d.ScaleConnectOK
+		d.Mu.Unlock()
+		writeJSON(w, map[string]any{"ok": true})
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			if ok {
+				d.broadcast(map[string]any{"tp": "evt:scale:connect:success", "uuid": uuid})
+			} else {
+				d.broadcast(map[string]any{"tp": "evt:scale:connect:error", "error": "not found"})
+			}
+		}()
+	case r.URL.Path == "/api/scales/forget" && r.Method == http.MethodPost:
+		writeJSON(w, map[string]any{"ok": true})
 	case r.URL.Path == "/api/history/index.bin" || r.URL.Path == "/api/history/recent.bin":
 		w.Header().Set("Content-Type", "application/octet-stream")
 		_, _ = w.Write(d.Index)
@@ -371,6 +401,13 @@ func (d *Device) handle(m map[string]any) map[string]any {
 	case "req:process:clear":
 		d.finished = false
 	case "req:autotune-start":
+		if d.AutotuneSilent {
+			break
+		}
+		if d.AutotuneFail {
+			go d.broadcast(map[string]any{"tp": "evt:autotune-failed"})
+			break
+		}
 		go func() {
 			time.Sleep(100 * time.Millisecond)
 			d.broadcast(map[string]any{"tp": "evt:autotune-result", "pid": "21.0,0.3,90.0,0.7"})

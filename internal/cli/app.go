@@ -157,16 +157,7 @@ func (a *App) finish(c *command, err error) int {
 	if errors.Is(err, flag.ErrHelp) {
 		return ExitOK
 	}
-	code := ExitFailure
-	var ee *ExitError
-	switch {
-	case errors.As(err, &ee):
-		code = ee.Code
-	case errors.Is(err, context.Canceled):
-		code = ExitInterrupted
-	case errors.Is(err, gaggimate.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
-		code = ExitTimeout
-	}
+	code := exitCode(err)
 	var se *silentErr
 	if errors.As(err, &se) {
 		return code // already reported
@@ -353,4 +344,30 @@ func (a *App) shortPoll() time.Duration {
 		return a.PollInterval
 	}
 	return 400 * time.Millisecond
+}
+
+// exitCode maps an error to the process exit code.
+func exitCode(err error) int {
+	var ee *ExitError
+	switch {
+	case err == nil:
+		return ExitOK
+	case errors.As(err, &ee):
+		return ee.Code
+	case errors.Is(err, context.Canceled):
+		return ExitInterrupted
+	case errors.Is(err, gaggimate.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
+		return ExitTimeout
+	}
+	return ExitFailure
+}
+
+// addErr marks a JSON result as failed with the error and its exit code.
+func addErr(m map[string]any, err error) map[string]any {
+	if err != nil {
+		m["ok"] = false
+		m["error"] = err.Error()
+		m["exitCode"] = exitCode(err)
+	}
+	return m
 }

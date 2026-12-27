@@ -340,12 +340,11 @@ func (a *App) reportRun(res *runResult, runErr error) error {
 		return runErr
 	}
 	fixInf(res)
+	if runErr == nil && !res.PumpOffVerified {
+		runErr = verifyErr("could not verify the pump stopped; check the machine (gaggictl stop)")
+	}
 	if a.JSON {
-		out := map[string]any{"ok": runErr == nil && res.PumpOffVerified, "result": res}
-		if runErr != nil {
-			out["error"] = runErr.Error()
-		}
-		_ = a.printJSON(out)
+		_ = a.printJSON(addErr(map[string]any{"ok": true, "result": res}, runErr))
 	} else {
 		var ph []string
 		for _, p := range res.Phases {
@@ -376,14 +375,7 @@ func (a *App) reportRun(res *runResult, runErr error) error {
 		}
 		return runErr
 	}
-	if !res.PumpOffVerified {
-		err := verifyErr("could not verify the pump stopped; check the machine (gaggictl stop)")
-		if a.JSON {
-			fmt.Fprintf(a.Err, "gaggictl %s: %v\n", res.Kind, err)
-			return &silentErr{err}
-		}
-		return err
-	}
+
 	return nil
 }
 
