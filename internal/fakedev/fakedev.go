@@ -429,6 +429,14 @@ func (d *Device) handle(m map[string]any) map[string]any {
 			}
 		}
 		return map[string]any{}
+	case "req:profiles:favorite", "req:profiles:unfavorite":
+		for _, p := range d.Profiles {
+			if p["id"] == m["id"] {
+				p["favorite"] = tp == "req:profiles:favorite"
+				return map[string]any{}
+			}
+		}
+		return map[string]any{"error": "Profile not found"}
 	case "req:history:delete":
 		return map[string]any{}
 	case "req:never-replies":

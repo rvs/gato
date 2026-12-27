@@ -44,6 +44,12 @@ func runCLI(t *testing.T, d *fakedev.Device, stdin string, tty bool, args ...str
 	if d != nil {
 		full = append([]string{"--host", d.Host(), "--timeout", "3s"}, args...)
 	}
+	start := time.Now()
+	defer func() {
+		if el := time.Since(start); el > time.Second {
+			t.Logf("slow: gaggictl %v took %v", args, el.Round(time.Millisecond))
+		}
+	}()
 	done := make(chan int, 1)
 	go func() { done <- run(ctx, full, &out, &errOut, strings.NewReader(stdin), tty, 20*time.Millisecond) }()
 	select {
