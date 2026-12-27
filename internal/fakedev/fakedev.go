@@ -59,7 +59,7 @@ func New() *Device {
 		Profiles: []map[string]any{
 			{"id": "9bar", "label": "9 Bar Espresso", "type": "standard", "temperature": 93.0, "dose": 18.0, "selected": true, "favorite": true, "utility": false,
 				"phases": []any{map[string]any{"name": "Pump", "phase": "brew", "valve": 1.0, "duration": 28.0, "temperature": 0.0,
-					"pump": map[string]any{"target": "pressure", "pressure": 9.0, "flow": 0.0},
+					"pump":    map[string]any{"target": "pressure", "pressure": 9.0, "flow": 0.0},
 					"targets": []any{map[string]any{"type": "volumetric", "operator": "gte", "value": 36.0}}}}},
 			{"id": "bloom", "label": "Merry & Bright Bloom", "type": "pro", "temperature": 92.0, "dose": 18.0, "selected": false, "favorite": true, "utility": false,
 				"phases": []any{
@@ -86,7 +86,22 @@ func New() *Device {
 func (d *Device) Host() string { return strings.TrimPrefix(d.Srv.URL, "http://") }
 
 // Close stops the server.
-func (d *Device) Close() { d.Srv.CloseClientConnections(); d.Srv.Close() }
+func (d *Device) Close() { d.DropWS(); d.Srv.CloseClientConnections(); d.Srv.Close() }
+
+// DropWS abruptly closes all WebSocket connections (like a device reboot or
+// Wi-Fi drop). httptest does not track hijacked connections, so Close alone
+// would leave them open.
+func (d *Device) DropWS() {
+	d.Mu.Lock()
+	cs := make([]*websocket.Conn, 0, len(d.conns))
+	for c := range d.conns {
+		cs = append(cs, c)
+	}
+	d.Mu.Unlock()
+	for _, c := range cs {
+		c.CloseNow()
+	}
+}
 
 // Got returns received WS message types in order.
 func (d *Device) Got() []string {

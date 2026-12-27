@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -287,6 +288,10 @@ func (a *App) runProcess(ctx context.Context, w *gaggimate.WS, o runOpts) (*runR
 				}
 				if finished && hasCT && s.PumpPower == 0 && !s.ProcessActive() {
 					res.PumpOffVerified = true
+					// Nothing more to wait for: flushes are not saved to history.
+					if o.kind != "shot" || res.HistoryID != nil {
+						return res, nil
+					}
 				}
 			}
 		}
@@ -357,7 +362,7 @@ func (a *App) reportRun(res *runResult, runErr error) error {
 			a.outf("  weight:   %.1f g\n", res.FinalWeight)
 		}
 		if res.FinishedStats != nil {
-			a.outf("  device:   %v\n", res.FinishedStats)
+			a.outf("  device:   %s\n", kvString(res.FinishedStats))
 		}
 		if res.HistoryID != nil {
 			a.outf("  history:  id %v (gaggictl history show %v)\n", res.HistoryID, res.HistoryID)
@@ -434,7 +439,7 @@ func cmdFlush(ctx context.Context, a *App, args []string) error {
 		}
 	}
 	o := runOpts{kind: "flush", stopAfter: time.Duration(secs * float64(time.Second)), maxDuration: time.Duration(secs*float64(time.Second)) + 5*time.Second,
-		ignoreWarnings: *ignore, native: *native, every: time.Second, startTimeout: 10 * time.Second}
+		ignoreWarnings: *ignore, native: *native, every: time.Second, startTimeout: 2 * a.VerifyWait}
 	if *native {
 		o.stopAfter = 0
 		o.maxDuration = 65 * time.Second
@@ -523,7 +528,7 @@ func cmdShot(ctx context.Context, a *App, args []string) error {
 		}
 		a.progress("selected profile %q\n", prof.Label())
 	}
-	res, err := a.runProcess(ctx, w, runOpts{kind: "shot", maxDuration: *maxDur, ignoreWarnings: *ignore, every: *every, startTimeout: 10 * time.Second})
+	res, err := a.runProcess(ctx, w, runOpts{kind: "shot", maxDuration: *maxDur, ignoreWarnings: *ignore, every: *every, startTimeout: 2 * a.VerifyWait})
 	if res != nil {
 		res.Profile, res.ProfileID = prof.Label(), prof.ID()
 		a.finishProcess(w, res)
@@ -543,4 +548,18 @@ func (a *App) awaitSelected(ctx context.Context, w *gaggimate.WS, id string) err
 			return verifyErr("profile %s was not reported as selected", id)
 		}
 	}
+}
+
+// kvString renders a map as sorted "k=v" pairs.
+func kvString(m map[string]any) string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, len(keys))
+	for i, k := range keys {
+		parts[i] = fmt.Sprintf("%s=%v", k, m[k])
+	}
+	return strings.Join(parts, " ")
 }

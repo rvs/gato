@@ -22,13 +22,13 @@ var Version = "dev"
 
 // Exit codes.
 const (
-	ExitOK       = 0
-	ExitFailure  = 1 // generic failure (network, device error)
-	ExitUsage    = 2 // bad arguments
-	ExitTimeout  = 3 // a wait/watch/request timed out
-	ExitVerify   = 4 // command ran but the device did not reach the requested state
-	ExitRefused  = 5 // safety refusal: missing --yes or precondition not met
-	ExitInterrup = 130
+	ExitOK          = 0
+	ExitFailure     = 1 // generic failure (network, device error)
+	ExitUsage       = 2 // bad arguments
+	ExitTimeout     = 3 // a wait/watch/request timed out
+	ExitVerify      = 4 // command ran but the device did not reach the requested state
+	ExitRefused     = 5 // safety refusal: missing --yes or precondition not met
+	ExitInterrupted = 130
 )
 
 const defaultHost = "192.168.86.158"
@@ -163,7 +163,7 @@ func (a *App) finish(c *command, err error) int {
 	case errors.As(err, &ee):
 		code = ee.Code
 	case errors.Is(err, context.Canceled):
-		code = ExitInterrup
+		code = ExitInterrupted
 	case errors.Is(err, gaggimate.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
 		code = ExitTimeout
 	}
