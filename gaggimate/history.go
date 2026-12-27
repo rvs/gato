@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"math/bits"
 	"time"
 )
@@ -371,4 +372,58 @@ func DecodeShotLog(b []byte) (*ShotLog, error) {
 // IsShotLog reports whether b starts with the .slog magic.
 func IsShotLog(b []byte) bool {
 	return len(b) >= 16 && binary.LittleEndian.Uint32(b) == ShotLogMagic
+}
+
+// ShotSummary is derived from a ShotLog.
+type ShotSummary struct {
+	DurationS          float64 `json:"durationS"`
+	Samples            int     `json:"samples"`
+	MaxPressure        float64 `json:"maxPressure"`
+	MaxPressureAfter3s float64 `json:"maxPressureAfter3s"` // ignores the start-of-shot sensor spike
+	StartSpike         bool    `json:"startSpike"`         // pressure >= 12 bar in the first 3 s
+	AvgFlow            float64 `json:"avgPumpFlow"`        // mean of non-zero pump flow samples, ml/s
+	AvgTemp            float64 `json:"avgTemp"`
+	PumpedMl           float64 `json:"pumpedMl"`    // water pumped (wp), ml, estimated
+	FinalWeight        float64 `json:"finalWeight"` // grams, 0 without scale
+	// SkippedLeadingPhases > 0 means the log starts after phase 0, i.e. the first
+	// phase(s) ended at sample 0 - typically a pressure target tripped by the spike.
+	SkippedLeadingPhases int `json:"skippedLeadingPhases"`
+}
+
+// Summarize computes summary statistics for a shot log.
+func Summarize(l *ShotLog) ShotSummary {
+	s := ShotSummary{DurationS: float64(l.DurationMs) / 1000, Samples: len(l.Samples)}
+	var fsum, tsum float64
+	var fn, tn int
+	for _, sm := range l.Samples {
+		v := sm.Values
+		s.MaxPressure = math.Max(s.MaxPressure, v["cp"])
+		if v["t"] >= 3000 {
+			s.MaxPressureAfter3s = math.Max(s.MaxPressureAfter3s, v["cp"])
+		} else if v["cp"] >= 12 {
+			s.StartSpike = true
+		}
+		if f := v["fl"]; f > 0 {
+			fsum += f
+			fn++
+		}
+		if t := v["ct"]; t > 0 {
+			tsum += t
+			tn++
+		}
+		s.PumpedMl = math.Max(s.PumpedMl, math.Max(v["wp"], v["ev"]))
+	}
+	if fn > 0 {
+		s.AvgFlow = math.Round(fsum/float64(fn)*100) / 100
+	}
+	if tn > 0 {
+		s.AvgTemp = math.Round(tsum/float64(tn)*10) / 10
+	}
+	if l.Volume != nil {
+		s.FinalWeight = *l.Volume
+	}
+	if len(l.Phases) > 0 && l.Phases[0].SampleIndex == 0 {
+		s.SkippedLeadingPhases = l.Phases[0].Phase
+	}
+	return s
 }
