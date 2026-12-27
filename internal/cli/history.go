@@ -127,9 +127,9 @@ func cmdHistory(ctx context.Context, a *App, args []string) error {
 			if !*samples {
 				cp := *l
 				cp.Samples = nil
-				return a.printJSON(map[string]any{"id": id, "log": cp, "summary": summarizeLog(l), "sampleCount": len(l.Samples)})
+				return a.printJSON(map[string]any{"id": id, "log": cp, "summary": gaggimate.Summarize(l), "sampleCount": len(l.Samples)})
 			}
-			return a.printJSON(map[string]any{"id": id, "log": l, "summary": summarizeLog(l)})
+			return a.printJSON(map[string]any{"id": id, "log": l, "summary": gaggimate.Summarize(l)})
 		}
 		printShotLog(a, uint32(id), l, *samples, *every)
 		return nil
@@ -161,61 +161,19 @@ func cmdHistory(ctx context.Context, a *App, args []string) error {
 	return usageErr("unknown history subcommand %q", sub)
 }
 
-type logSummary struct {
-	DurationS       float64 `json:"durationS"`
-	Samples         int     `json:"samples"`
-	MaxPressure     float64 `json:"maxPressure"`
-	MaxPressureAft3 float64 `json:"maxPressureAfter3s"`
-	AvgFlow         float64 `json:"avgPumpFlow"`
-	AvgTemp         float64 `json:"avgTemp"`
-	PumpedMl        float64 `json:"estimatedVolumeMl"`
-	Weight          float64 `json:"finalWeight"`
-}
-
-func summarizeLog(l *gaggimate.ShotLog) logSummary {
-	s := logSummary{DurationS: float64(l.DurationMs) / 1000, Samples: len(l.Samples)}
-	var fsum, tsum float64
-	var fn, tn int
-	for _, sm := range l.Samples {
-		v := sm.Values
-		s.MaxPressure = math.Max(s.MaxPressure, v["cp"])
-		if v["t"] >= 3000 {
-			s.MaxPressureAft3 = math.Max(s.MaxPressureAft3, v["cp"])
-		}
-		if f, ok := v["fl"]; ok && f > 0 {
-			fsum += f
-			fn++
-		}
-		if t, ok := v["ct"]; ok && t > 0 {
-			tsum += t
-			tn++
-		}
-		if ev := v["ev"]; ev > s.PumpedMl {
-			s.PumpedMl = ev
-		}
-	}
-	if fn > 0 {
-		s.AvgFlow = round(fsum/float64(fn), 2)
-	}
-	if tn > 0 {
-		s.AvgTemp = round(tsum/float64(tn), 1)
-	}
-	if l.Volume != nil {
-		s.Weight = *l.Volume
-	}
-	return s
-}
-
 func printShotLog(a *App, id uint32, l *gaggimate.ShotLog, samples bool, every time.Duration) {
-	sm := summarizeLog(l)
+	sm := gaggimate.Summarize(l)
 	a.outf("shot %d: %q (%s) at %s\n", id, l.ProfileName, l.ProfileID, time.Unix(int64(l.Timestamp), 0).Format("2006-01-02 15:04:05"))
 	a.outf("  duration %.1fs, %d samples @ %dms, log v%d%s\n", sm.DurationS, sm.Samples, l.SampleIntervalMs, l.Version, map[bool]string{true: " (incomplete)", false: ""}[l.Incomplete])
-	a.outf("  max pressure %.1f bar after 3s (%.1f incl. start spike), avg pump flow %.2f ml/s, avg temp %.1f °C\n", sm.MaxPressureAft3, sm.MaxPressure, sm.AvgFlow, sm.AvgTemp)
+	a.outf("  max pressure %.1f bar after 3s (%.1f incl. start spike), avg pump flow %.2f ml/s, avg temp %.1f °C\n", sm.MaxPressureAfter3s, sm.MaxPressure, sm.AvgFlow, sm.AvgTemp)
 	if sm.PumpedMl > 0 {
-		a.outf("  estimated volume %.0f ml\n", sm.PumpedMl)
+		a.outf("  pumped %.0f ml (estimated from pump, not a scale)\n", sm.PumpedMl)
 	}
-	if sm.Weight > 0 {
-		a.outf("  weight %.1f g\n", sm.Weight)
+	if sm.FinalWeight > 0 {
+		a.outf("  weight %.1f g\n", sm.FinalWeight)
+	}
+	if sm.SkippedLeadingPhases > 0 {
+		a.outf("  skipped %d leading phase(s) at t=0 (start-of-shot pressure spike can trip pressure targets)\n", sm.SkippedLeadingPhases)
 	}
 	for _, p := range l.Phases {
 		t := 0.0
@@ -239,7 +197,7 @@ func printShotLog(a *App, id uint32, l *gaggimate.ShotLog, samples bool, every t
 			continue
 		}
 		last = v["t"]
-		fmt.Fprintf(tw, "%.1f\t%s\t%.2f\t%.1f\t%.2f\t%.2f\t%.2f\t%.1f\t%.1f\t%.0f\t\n", v["t"]/1000, s.PhaseName, v["cp"], v["tp"], v["fl"], v["tf"], v["pf"], v["ct"], v["v"], v["ev"])
+		fmt.Fprintf(tw, "%.1f\t%s\t%.2f\t%.1f\t%.2f\t%.2f\t%.2f\t%.1f\t%.1f\t%.0f\t\n", v["t"]/1000, s.PhaseName, v["cp"], v["tp"], v["fl"], v["tf"], v["pf"], v["ct"], v["v"], math.Max(v["wp"], v["ev"]))
 	}
 	tw.Flush()
 }

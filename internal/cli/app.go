@@ -95,7 +95,11 @@ func findCommand(name string) *command {
 
 // Run executes the CLI and returns an exit code.
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer, stdin io.Reader, isTTY bool) int {
-	a := &App{Out: stdout, Err: stderr, In: stdin, IsTTY: isTTY, PollInterval: 2 * time.Second}
+	return run(ctx, args, stdout, stderr, stdin, isTTY, 2*time.Second)
+}
+
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, stdin io.Reader, isTTY bool, poll time.Duration) int {
+	a := &App{Out: stdout, Err: stderr, In: stdin, IsTTY: isTTY, PollInterval: poll}
 	a.Host = os.Getenv("GAGGIMATE_HOST")
 	if a.Host == "" {
 		a.Host = defaultHost
