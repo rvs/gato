@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="gato logo" width="256"></p>
+
 # gato
 
 `gato` (GAggia TOol) is command-line control for a [GaggiMate](https://gaggimate.eu)-equipped Gaggia
