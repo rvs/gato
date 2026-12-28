@@ -10,20 +10,20 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"gaggictl/gaggimate"
+	"gato/gaggimate"
 )
 
 func init() {
-	register(&command{name: "profiles", summary: "list/show/select/save/set-temp/delete/export brew profiles", run: cmdProfiles, usage: `gaggictl profiles list [--json]
-gaggictl profiles show <ID|LABEL> [--json]           (--json prints the exact profile object)
-gaggictl profiles select <ID|LABEL>                   (verified)
-gaggictl profiles save <FILE|-> [--new] [--select] [--dry-run]
+	register(&command{name: "profiles", summary: "list/show/select/save/set-temp/delete/export brew profiles", run: cmdProfiles, usage: `gato profiles list [--json]
+gato profiles show <ID|LABEL> [--json]           (--json prints the exact profile object)
+gato profiles select <ID|LABEL>                   (verified)
+gato profiles save <FILE|-> [--new] [--select] [--dry-run]
     FILE is a profile JSON object (or {"profile":{...}}). With an "id" that exists the
     profile is overwritten; --new drops the id and creates a copy. Validated before saving.
-gaggictl profiles set-temp <ID|LABEL> <CELSIUS>       (also updates phase temps equal to the old temp)
-gaggictl profiles favorite <ID|LABEL> [--off]
-gaggictl profiles delete <ID|LABEL> --yes
-gaggictl profiles export [--out FILE]                 (all profiles as a JSON array)
+gato profiles set-temp <ID|LABEL> <CELSIUS>       (also updates phase temps equal to the old temp)
+gato profiles favorite <ID|LABEL> [--off]
+gato profiles delete <ID|LABEL> --yes
+gato profiles export [--out FILE]                 (all profiles as a JSON array)
 IDs match exactly; otherwise a case-insensitive label or unique label substring is used.`})
 }
 

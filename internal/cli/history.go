@@ -10,14 +10,14 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"gaggictl/gaggimate"
+	"gato/gaggimate"
 )
 
 func init() {
-	register(&command{name: "history", summary: "list shot history (SIDX index) and decode shot logs (.slog)", run: cmdHistory, usage: `gaggictl history list [--limit 20] [--all] [--json]   (--all includes deleted entries)
-gaggictl history show <ID> [--samples] [--every 1s] [--json]
-gaggictl history export <ID> --out FILE.slog        (raw binary)
-gaggictl history delete <ID> --yes`})
+	register(&command{name: "history", summary: "list shot history (SIDX index) and decode shot logs (.slog)", run: cmdHistory, usage: `gato history list [--limit 20] [--all] [--json]   (--all includes deleted entries)
+gato history show <ID> [--samples] [--every 1s] [--json]
+gato history export <ID> --out FILE.slog        (raw binary)
+gato history delete <ID> --yes`})
 }
 
 func optf(p *float64, f string) string {

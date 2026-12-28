@@ -8,21 +8,21 @@ import (
 	"strings"
 	"time"
 
-	"gaggictl/gaggimate"
+	"gato/gaggimate"
 )
 
 func init() {
-	register(&command{name: "autotune", summary: "PID autotune: wait for the boiler to cool, start, await the result - needs --yes", run: cmdAutotune, usage: `gaggictl autotune --yes [--below 50] [--max-cool 60m] [--time 120] [--samples 6] [--wattage 1350] [--max 30m] [--apply]
+	register(&command{name: "autotune", summary: "PID autotune: wait for the boiler to cool, start, await the result - needs --yes", run: cmdAutotune, usage: `gato autotune --yes [--below 50] [--max-cool 60m] [--time 120] [--samples 6] [--wattage 1350] [--max 30m] [--apply]
   Switches to standby and waits until the boiler is <= --below °C, then sends req:autotune-start.
   The heater runs at full power during the test. Prints the new "Kp,Ki,Kd,Kff" and whether the
   device's pid setting now matches; --apply writes it to settings if it does not.
   On timeout/interrupt the machine is put into standby.`})
-	register(&command{name: "scale", summary: "Bluetooth scale: info, list, scan, connect, forget, tare", run: cmdScale, usage: `gaggictl scale info|list [--json]
-gaggictl scale scan [--wait 10s]
-gaggictl scale connect <UUID>
-gaggictl scale forget
-gaggictl scale tare`})
-	register(&command{name: "raw", summary: "send a raw WebSocket message (advanced; non-read-only types need --yes)", run: cmdRaw, usage: `gaggictl raw <req:TYPE> ['{"json":"params"}'] [--no-wait]
+	register(&command{name: "scale", summary: "Bluetooth scale: info, list, scan, connect, forget, tare", run: cmdScale, usage: `gato scale info|list [--json]
+gato scale scan [--wait 10s]
+gato scale connect <UUID>
+gato scale forget
+gato scale tare`})
+	register(&command{name: "raw", summary: "send a raw WebSocket message (advanced; non-read-only types need --yes)", run: cmdRaw, usage: `gato raw <req:TYPE> ['{"json":"params"}'] [--no-wait]
   Sends {"tp":TYPE,"rid":...,...params} and prints the matching res: frame.
   --no-wait sends fire-and-forget (no rid). Only a few read-only types run without --yes.`})
 	register(&command{name: "version", summary: "print version", run: func(ctx context.Context, a *App, args []string) error {
@@ -36,9 +36,9 @@ gaggictl scale tare`})
 		if a.JSON {
 			return a.printJSON(map[string]any{"version": Version})
 		}
-		a.outf("gaggictl %s\n", Version)
+		a.outf("gato %s\n", Version)
 		return nil
-	}, usage: "gaggictl version"})
+	}, usage: "gato version"})
 }
 
 func cmdAutotune(ctx context.Context, a *App, args []string) error {
@@ -186,7 +186,7 @@ func (a *App) autotuneDone(ctx context.Context, pid, oldPID string, apply bool, 
 	case applied:
 		a.outf("  applied to settings (verified)\n")
 	default:
-		a.outf("  not saved; apply with: gaggictl settings set pid=%s\n", pid)
+		a.outf("  not saved; apply with: gato settings set pid=%s\n", pid)
 	}
 	return nil
 }
@@ -260,7 +260,7 @@ func cmdScale(ctx context.Context, a *App, args []string) error {
 		return show(v)
 	case "connect":
 		if len(pos) != 1 {
-			return usageErr("scale connect expects a UUID (see gaggictl scale list)")
+			return usageErr("scale connect expects a UUID (see gato scale list)")
 		}
 		w, err := a.WS(octx)
 		if err != nil {

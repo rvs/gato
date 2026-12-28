@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"gaggictl/gaggimate"
+	"gato/gaggimate"
 )
 
 func init() {
-	register(&command{name: "flush", summary: "run the pump for N seconds (group head flush) - needs --yes", run: cmdFlush, usage: `gaggictl flush [SECONDS] --yes [--min-temp C] [--max-wait 10m] [--ignore-warnings] [--native]
+	register(&command{name: "flush", summary: "run the pump for N seconds (group head flush) - needs --yes", run: cmdFlush, usage: `gato flush [SECONDS] --yes [--min-temp C] [--max-wait 10m] [--ignore-warnings] [--native]
   SECONDS          pump time, default 5, max 60
   --min-temp C     first wait until the boiler is at least C (e.g. 90)
   --native         use the firmware flush (req:flush:start, runs the settings' flushDuration)
@@ -20,14 +20,14 @@ func init() {
   --ignore-warnings  start even if the device raises brew warnings (e.g. water level)
 Requires brew mode. Hot water comes out of the group head: a cup/drip tray must be in place.
 The default method is recorded in shot history as a short shot.`})
-	register(&command{name: "shot", summary: "pull a shot with the selected (or given) profile, stream progress, report stats - needs --yes", run: cmdShot, usage: `gaggictl shot --yes [--profile ID|LABEL] [--max-duration D] [--force-cold] [--ignore-warnings] [--every 1s]
+	register(&command{name: "shot", summary: "pull a shot with the selected (or given) profile, stream progress, report stats - needs --yes", run: cmdShot, usage: `gato shot --yes [--profile ID|LABEL] [--max-duration D] [--force-cold] [--ignore-warnings] [--every 1s]
   --profile        select this profile first (verified)
   --max-duration   hard stop (default: profile phase total + 20s, max 3m)
   --force-cold     allow starting more than 5 °C below target
   --every D        progress line interval (default 1s; phase changes always print)
 Requires brew mode. A prepared portafilter and cup must be in place. Ctrl-C stops the pump.
 In --json mode progress goes to stderr and a single JSON summary is printed on stdout.`})
-	commands = append(commands, &command{name: "brew", summary: "alias for shot", run: cmdShot, usage: "see gaggictl help shot"})
+	commands = append(commands, &command{name: "brew", summary: "alias for shot", run: cmdShot, usage: "see gato help shot"})
 }
 
 type runOpts struct {
@@ -75,14 +75,14 @@ func (a *App) preflight(ctx context.Context, w *gaggimate.WS) (gaggimate.QuickSt
 		return qs, gaggimate.Status{}, err
 	}
 	if qs.Mode != gaggimate.ModeBrew {
-		return qs, gaggimate.Status{}, refuse("machine is in %s mode; switch first with: gaggictl mode brew --yes", gaggimate.ModeName(qs.Mode))
+		return qs, gaggimate.Status{}, refuse("machine is in %s mode; switch first with: gato mode brew --yes", gaggimate.ModeName(qs.Mode))
 	}
 	s, _, err := w.WaitStatus(octx)
 	if err != nil {
 		return qs, s, err
 	}
 	if s.ProcessActive() {
-		return qs, s, refuse("a process is already active (%s); run gaggictl stop first", procString(s.Process))
+		return qs, s, refuse("a process is already active (%s); run gato stop first", procString(s.Process))
 	}
 	return qs, s, nil
 }
@@ -341,7 +341,7 @@ func (a *App) reportRun(res *runResult, runErr error) error {
 	}
 	fixInf(res)
 	if runErr == nil && !res.PumpOffVerified {
-		runErr = verifyErr("could not verify the pump stopped; check the machine (gaggictl stop)")
+		runErr = verifyErr("could not verify the pump stopped; check the machine (gato stop)")
 	}
 	if a.JSON {
 		_ = a.printJSON(addErr(map[string]any{"ok": true, "result": res}, runErr))
@@ -364,13 +364,13 @@ func (a *App) reportRun(res *runResult, runErr error) error {
 			a.outf("  device:   %s\n", kvString(res.FinishedStats))
 		}
 		if res.HistoryID != nil {
-			a.outf("  history:  id %v (gaggictl history show %v)\n", res.HistoryID, res.HistoryID)
+			a.outf("  history:  id %v (gato history show %v)\n", res.HistoryID, res.HistoryID)
 		}
 		a.outf("  pump off: %v\n", res.PumpOffVerified)
 	}
 	if runErr != nil {
 		if a.JSON {
-			fmt.Fprintf(a.Err, "gaggictl %s: %v\n", res.Kind, runErr)
+			fmt.Fprintf(a.Err, "gato %s: %v\n", res.Kind, runErr)
 			return &silentErr{runErr}
 		}
 		return runErr
@@ -482,7 +482,7 @@ func cmdShot(ctx context.Context, a *App, args []string) error {
 		return fmt.Errorf("no profile is selected")
 	}
 	if prof.Utility() {
-		return refuse("profile %q is a utility profile (flush/descale); use gaggictl flush or the device UI", prof.Label())
+		return refuse("profile %q is a utility profile (flush/descale); use gato flush or the device UI", prof.Label())
 	}
 	if *maxDur == 0 {
 		d := time.Duration(prof.TotalDuration()*float64(time.Second)) + 20*time.Second
@@ -496,14 +496,14 @@ func cmdShot(ctx context.Context, a *App, args []string) error {
 		prof.Label(), prof.ID(), target, len(prof.Phases()), prof.TotalDuration(), *maxDur, qs.CurrentTemp, qs.TargetTemp)
 	for _, t := range prof.TargetTypes() {
 		if t == "volumetric" && !s.BluetoothScale {
-			plan += "\n  NOTE: profile has volumetric (weight) targets but no scale is connected - they will be IGNORED;\n        phases run to their full durations. Stop manually with Ctrl-C / gaggictl stop."
+			plan += "\n  NOTE: profile has volumetric (weight) targets but no scale is connected - they will be IGNORED;\n        phases run to their full durations. Stop manually with Ctrl-C / gato stop."
 		}
 	}
 	if wn := s.ActiveWarnings(); len(wn) > 0 {
 		plan += "\n  active warnings: " + strings.Join(wn, ", ")
 	}
 	if qs.CurrentTemp < target-5 && !*forceCold {
-		return refuse("boiler %.1f °C is more than 5 °C below the profile's %.0f °C; wait (gaggictl wait-temp --ge %.0f) or pass --force-cold", qs.CurrentTemp, target, target-1)
+		return refuse("boiler %.1f °C is more than 5 °C below the profile's %.0f °C; wait (gato wait-temp --ge %.0f) or pass --force-cold", qs.CurrentTemp, target, target-1)
 	}
 	if err := a.confirm(plan); err != nil {
 		return err

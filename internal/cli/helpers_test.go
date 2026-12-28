@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"gaggictl/internal/fakedev"
+	"gato/internal/fakedev"
 )
 
 type result struct {
@@ -33,7 +33,7 @@ func newDev(t *testing.T) *fakedev.Device {
 	return d
 }
 
-// runCLI runs gaggictl against the fake device with a hard deadline so a hung
+// runCLI runs gato against the fake device with a hard deadline so a hung
 // command fails the test instead of the suite.
 func runCLI(t *testing.T, d *fakedev.Device, stdin string, tty bool, args ...string) result {
 	t.Helper()
@@ -47,7 +47,7 @@ func runCLI(t *testing.T, d *fakedev.Device, stdin string, tty bool, args ...str
 	start := time.Now()
 	defer func() {
 		if el := time.Since(start); el > time.Second {
-			t.Logf("slow: gaggictl %v took %v", args, el.Round(time.Millisecond))
+			t.Logf("slow: gato %v took %v", args, el.Round(time.Millisecond))
 		}
 	}()
 	done := make(chan int, 1)
@@ -56,7 +56,7 @@ func runCLI(t *testing.T, d *fakedev.Device, stdin string, tty bool, args ...str
 	case code := <-done:
 		return result{code, out.String(), errOut.String()}
 	case <-time.After(25 * time.Second):
-		t.Fatalf("gaggictl %v did not terminate", args)
+		t.Fatalf("gato %v did not terminate", args)
 		return result{}
 	}
 }

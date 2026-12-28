@@ -1,4 +1,4 @@
-// Package cli implements the gaggictl command line.
+// Package cli implements the gato command line.
 package cli
 
 import (
@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"gaggictl/gaggimate"
+	"gato/gaggimate"
 )
 
 // Version is set at build time via -ldflags.
@@ -117,7 +117,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, stdin io.
 	}
 
 	// Global flags may appear before the command name.
-	gfs := a.newFlags("gaggictl")
+	gfs := a.newFlags("gato")
 	gfs.Usage = func() { a.usage() }
 	if err := gfs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -143,7 +143,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, stdin io.
 	}
 	c := findCommand(name)
 	if c == nil {
-		fmt.Fprintf(a.Err, "gaggictl: unknown command %q (see gaggictl help)\n", name)
+		fmt.Fprintf(a.Err, "gato: unknown command %q (see gato help)\n", name)
 		return ExitUsage
 	}
 	err := c.run(ctx, a, rest[1:])
@@ -166,7 +166,7 @@ func (a *App) finish(c *command, err error) int {
 		b, _ := json.Marshal(map[string]any{"ok": false, "error": err.Error(), "exitCode": code, "command": c.name})
 		fmt.Fprintln(a.Out, string(b))
 	}
-	fmt.Fprintf(a.Err, "gaggictl %s: %v\n", c.name, err)
+	fmt.Fprintf(a.Err, "gato %s: %v\n", c.name, err)
 	if code == ExitUsage {
 		fmt.Fprintf(a.Err, "\nusage:\n%s\n", c.usage)
 	}
@@ -175,8 +175,8 @@ func (a *App) finish(c *command, err error) int {
 
 func (a *App) usage() {
 	w := a.Out
-	fmt.Fprintf(w, "gaggictl %s - control a GaggiMate espresso machine\n\n", Version)
-	fmt.Fprintln(w, "usage: gaggictl [global flags] <command> [args] [flags]")
+	fmt.Fprintf(w, "gato %s - control a GaggiMate espresso machine\n\n", Version)
+	fmt.Fprintln(w, "usage: gato [global flags] <command> [args] [flags]")
 	fmt.Fprintln(w, "\ncommands:")
 	cs := append([]*command(nil), commands...)
 	sort.Slice(cs, func(i, j int) bool { return cs[i].name < cs[j].name })
@@ -194,7 +194,7 @@ global flags (accepted anywhere):
 exit codes: 0 ok, 1 error, 2 usage, 3 timeout, 4 verification failed,
             5 refused (needs --yes / precondition), 130 interrupted
 
-Run 'gaggictl help <command>' for details.`)
+Run 'gato help <command>' for details.`)
 }
 
 // newFlags makes a FlagSet that also understands the global flags.

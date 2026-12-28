@@ -10,21 +10,21 @@ import (
 	"strings"
 	"time"
 
-	"gaggictl/gaggimate"
+	"gato/gaggimate"
 )
 
 func init() {
-	register(&command{name: "settings", summary: "get (secrets redacted) / set key=value (verified) device settings", run: cmdSettings, usage: `gaggictl settings get [KEY...] [--json]
-gaggictl settings set KEY=VALUE [KEY=VALUE...] [--force] [--dry-run]
+	register(&command{name: "settings", summary: "get (secrets redacted) / set key=value (verified) device settings", run: cmdSettings, usage: `gato settings get [KEY...] [--json]
+gato settings set KEY=VALUE [KEY=VALUE...] [--force] [--dry-run]
   Secrets (wifiPassword, apPassword, haPassword, ...) are always shown as ***.
   set only accepts keys the device already reports (unless --force); setting
   secret keys requires --force and their values are never echoed.
   Booleans accept true/false/1/0/on/off. Every write is re-read and verified.`})
-	register(&command{name: "led", summary: "show or set the sunrise LED strip colors/brightness", run: cmdLED, usage: `gaggictl led [--json]
-gaggictl led set [idle=#RRGGBB] [active=#RRGGBB] [finished=#RRGGBB] [error=#RRGGBB] [brightness=0-255|N%]
+	register(&command{name: "led", summary: "show or set the sunrise LED strip colors/brightness", run: cmdLED, usage: `gato led [--json]
+gato led set [idle=#RRGGBB] [active=#RRGGBB] [finished=#RRGGBB] [error=#RRGGBB] [brightness=0-255|N%]
   idle = standby/idle color, active = brewing, finished = shot done, error = fault.`})
-	register(&command{name: "water", summary: "read the ToF water-level sensor (median of N samples) or calibrate empty/full", run: cmdWater, usage: `gaggictl water [read] [--samples 20] [--json]
-gaggictl water calibrate empty|full [--samples 30] [--dry-run]
+	register(&command{name: "water", summary: "read the ToF water-level sensor (median of N samples) or calibrate empty/full", run: cmdWater, usage: `gato water [read] [--samples 20] [--json]
+gato water calibrate empty|full [--samples 30] [--dry-run]
   calibrate writes emptyTankDistance / fullTankDistance (mm) from the median ToF reading.
   Do it with the tank actually empty (or full). The sensor is noisy/unreliable: never rely on it
   alone before running the pump.`})
@@ -175,7 +175,7 @@ func (a *App) reportSettingChanges(before, after gaggimate.Settings, kv map[stri
 	if failErr != nil {
 		err := failErr
 		if a.JSON {
-			fmt.Fprintf(a.Err, "gaggictl: %v\n", err)
+			fmt.Fprintf(a.Err, "gato: %v\n", err)
 			return &silentErr{err}
 		}
 		return err
@@ -229,7 +229,7 @@ func cmdLED(ctx context.Context, a *App, args []string) error {
 		return nil
 	}
 	if pos[0] != "set" || len(pos) < 2 {
-		return usageErr("usage: gaggictl led set idle=#RRGGBB ...")
+		return usageErr("usage: gato led set idle=#RRGGBB ...")
 	}
 	kv := map[string]string{}
 	for _, p := range pos[1:] {
@@ -344,7 +344,7 @@ func cmdWater(ctx context.Context, a *App, args []string) error {
 	var which string
 	if sub == "calibrate" {
 		if len(pos) != 2 || (pos[1] != "empty" && pos[1] != "full") {
-			return usageErr("usage: gaggictl water calibrate empty|full")
+			return usageErr("usage: gato water calibrate empty|full")
 		}
 		which = pos[1]
 	}

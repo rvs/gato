@@ -15,7 +15,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"gaggictl/gaggimate"
+	"gato/gaggimate"
 )
 
 // Device is the fake machine. Lock Mu when touching fields from tests.

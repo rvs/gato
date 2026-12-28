@@ -7,25 +7,25 @@ import (
 	"strings"
 	"time"
 
-	"gaggictl/gaggimate"
+	"gato/gaggimate"
 )
 
 func init() {
-	register(&command{name: "status", summary: "show machine status (HTTP quick + WebSocket rich)", run: cmdStatus, usage: `gaggictl status [--quick] [--raw] [--json]
+	register(&command{name: "status", summary: "show machine status (HTTP quick + WebSocket rich)", run: cmdStatus, usage: `gato status [--quick] [--raw] [--json]
   --quick   only GET /api/status (mode, target temp, current temp)
   --raw     include the merged raw evt:status map in --json output`})
-	register(&command{name: "watch", summary: "stream status for a bounded duration (one line or JSONL per sample)", run: cmdWatch, usage: `gaggictl watch [--duration 60s] [--interval 1s] [--changes] [--events] [--json]
+	register(&command{name: "watch", summary: "stream status for a bounded duration (one line or JSONL per sample)", run: cmdWatch, usage: `gato watch [--duration 60s] [--interval 1s] [--changes] [--events] [--json]
   --duration D   how long to watch (default 60s, max 2h)
   --interval D   print at most one line per interval (0 = every status frame)
   --changes      only print when mode/target/pressure/pump/process/warnings change
   --events       also print non-status events (evt:shot-finished-stats, ...)
   --json         JSON Lines output (one object per line)`})
-	register(&command{name: "wait-temp", summary: "wait until temperature is >= or <= a value", run: cmdWaitTemp, usage: `gaggictl wait-temp (--ge C | --le C) [--max-wait 15m] [--interval 2s] [--mode brew]
+	register(&command{name: "wait-temp", summary: "wait until temperature is >= or <= a value", run: cmdWaitTemp, usage: `gato wait-temp (--ge C | --le C) [--max-wait 15m] [--interval 2s] [--mode brew]
   exits 0 when reached, 3 on timeout, 4 if --mode is given and the machine leaves that mode`})
-	register(&command{name: "mode", summary: "set mode standby|brew|steam|water (heating modes need --yes) and verify", run: cmdMode, usage: `gaggictl mode <standby|brew|steam|water|0-4> [--yes]
+	register(&command{name: "mode", summary: "set mode standby|brew|steam|water (heating modes need --yes) and verify", run: cmdMode, usage: `gato mode <standby|brew|steam|water|0-4> [--yes]
   standby never needs confirmation; brew/steam/water turn the heater on and need --yes.
   Verifies the new mode via /api/status.`})
-	register(&command{name: "stop", summary: "stop any running shot/flush (deactivate + clear); optionally go to standby", run: cmdStop, usage: `gaggictl stop [--standby]
+	register(&command{name: "stop", summary: "stop any running shot/flush (deactivate + clear); optionally go to standby", run: cmdStop, usage: `gato stop [--standby]
   Always safe: sends req:process:deactivate, req:flush:stop and req:process:clear, then verifies the pump is off.`})
 }
 
@@ -385,7 +385,7 @@ func cmdWaitTemp(ctx context.Context, a *App, args []string) error {
 			"mode": qs.Mode, "waitedSeconds": round(time.Since(start).Seconds(), 1)}
 		_ = a.printJSON(addErr(res, err))
 		if err != nil {
-			fmt.Fprintf(a.Err, "gaggictl wait-temp: %v\n", err)
+			fmt.Fprintf(a.Err, "gato wait-temp: %v\n", err)
 			return &silentErr{err}
 		}
 		return nil

@@ -1,4 +1,4 @@
-// Command gaggictl controls a GaggiMate-equipped espresso machine.
+// Command gato controls a GaggiMate-equipped espresso machine.
 package main
 
 import (
@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"gaggictl/internal/cli"
+	"gato/internal/cli"
 )
 
 func main() {

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"gaggictl/internal/fakedev"
+	"gato/internal/fakedev"
 )
 
 func brewDev(t *testing.T) *fakedev.Device {

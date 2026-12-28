@@ -1,4 +1,4 @@
-module gaggictl
+module gato
 
 go 1.27.5
 
